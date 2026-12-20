@@ -268,7 +268,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun playbackProfiles(c: TvhClient): List<String> {
         val server = runCatching { c.streamProfiles() }.getOrDefault(emptyList())
         val preferred = settings.profile
-        val converting = server.filter { it != preferred && Regex("h264|avc|x264", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+        // GoTVH's converter is H.264 too, though its name doesn't say so.
+        val converting = server.filter { it != preferred && (it == io.gotvh.tv.data.Settings.AWAY_PROFILE || Regex("h264|avc|x264", RegexOption.IGNORE_CASE).containsMatchIn(it)) }
             // GoTVH's own converter first (Android-friendly sound, and it works over HTTP), then the rest.
             .sortedBy { if (it == io.gotvh.tv.data.Settings.AWAY_PROFILE) 0 else if (it.contains("matroska", ignoreCase = true)) 1 else 2 }
         // Away from home and converting: the smaller stream first.
