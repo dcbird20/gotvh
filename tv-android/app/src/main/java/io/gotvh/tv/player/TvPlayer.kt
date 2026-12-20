@@ -154,11 +154,19 @@ class TvPlayer(context: Context) {
 
             override fun onTracksChanged(tracks: Tracks) {
                 if (recordingUuid != null) return
-                // Sound this TV can't decode even with FFmpeg: try a converting profile.
-                val hasAudio = tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO }
-                if (hasAudio && !tracks.isTypeSupported(C.TRACK_TYPE_AUDIO) && nextProfile()) {
-                    status = "This TV can't play this channel's sound, so Tvheadend is converting it (${profiles[profileIndex]})."
+                // Sound or picture this device has no decoder for at all (phones often lack MPEG-2,
+                // which antenna channels use): playback raises no error, so try a converting profile.
+                val part = when {
+                    tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO } && !tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, true) -> "picture"
+                    tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO } && !tracks.isTypeSupported(C.TRACK_TYPE_AUDIO) -> "sound"
+                    else -> return
+                }
+                if (nextProfile()) {
+                    val notice = "This device can't play this channel's $part, so Tvheadend is converting it (${profiles[profileIndex]})."
+                    status = notice
                     startHttpLive()
+                    // Long enough to read, then off the picture (unless something newer is showing).
+                    later(8_000) { if (status == notice) status = null }
                 }
             }
         })

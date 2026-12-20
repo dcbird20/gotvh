@@ -85,6 +85,14 @@ fun LiveTab(vm: AppViewModel, fullScreen: Boolean) {
                 },
         ) {
             VideoSurface(player, Modifier.fillMaxSize())
+            val tv = vm.onTv
+            if (tv != null) {
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text("Playing on ${tv.name}", color = Tv.text, fontSize = 16.sp)
+                    TextButton(onClick = { vm.watchHere() }) { Text("Watch on this phone", color = Tv.accent) }
+                }
+                return@Box
+            }
             val message = player.status ?: if (player.tuning) "Tuning…" else if (vm.loading && vm.channels.isEmpty()) "Connecting to Tvheadend…" else null
             if (message != null) {
                 Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -156,6 +164,7 @@ private fun LiveControls(vm: AppViewModel, fullScreen: Boolean, onAction: () -> 
                 TextButton(onClick = { vm.toggleCaptions(); onAction() }) {
                     Text(if (player.captions) "CC on" else "CC off", color = if (player.captions) Tv.accent else Tv.text)
                 }
+                if (fullScreen) TvButton(vm)
                 TextButton(onClick = {
                     activity?.requestedOrientation = if (fullScreen) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                     else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE

@@ -82,7 +82,7 @@ fun MobileApp(vm: AppViewModel) {
                 Tab.Live -> {
                     vm.screen = Screen.Watch
                     // Back on the Live tab: start the channel again if it was stopped.
-                    if (vm.client != null && !vm.player.exo.isPlaying && !vm.player.tuning && !vm.player.paused) {
+                    if (vm.client != null && vm.onTv == null && !vm.player.exo.isPlaying && !vm.player.tuning && !vm.player.paused) {
                         vm.tune(vm.currentIndex)
                     }
                 }
@@ -110,7 +110,7 @@ fun MobileApp(vm: AppViewModel) {
                     vm,
                     onClose = {
                         searchOpen = false
-                        if (tab == Tab.Live) vm.tune(vm.currentIndex)
+                        if (tab == Tab.Live && vm.onTv == null) vm.tune(vm.currentIndex)
                     },
                     onWatch = { searchOpen = false; tab = Tab.Live },
                 )
@@ -121,6 +121,7 @@ fun MobileApp(vm: AppViewModel) {
                         TopAppBar(
                             title = { Text(if (tab == Tab.Live) "GoTVH" else tab.label, fontWeight = FontWeight.SemiBold) },
                             actions = {
+                                TvButton(vm)
                                 IconButton(onClick = { vm.player.stop(); searchOpen = true }) {
                                     Icon(Icons.Filled.Search, contentDescription = "Search")
                                 }
