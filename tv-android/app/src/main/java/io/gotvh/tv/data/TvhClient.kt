@@ -144,18 +144,21 @@ class TvhClient(server: String, val username: String, val password: String, val 
      * does), on now or later, soonest first. Tvheadend searches its whole guide.
      */
     suspend fun search(query: String, fulltext: Boolean = true, limit: Int = 300): List<Program> {
-        val q = query.trim()
-        if (q.isEmpty()) return emptyList()
+        val terms = recordingFilterTerms(query)
+        // Tvheadend only matches one phrase, so ask for the longest word and check the rest here.
+        val q = terms.maxByOrNull { it.length } ?: return emptyList()
         // Tvheadend treats the text as a (case-insensitive) regular expression: match it literally.
         val special = ".^$*+?()[]{}|\\"
         val literal = buildString { q.forEach { c -> if (c in special) append('\\'); append(c) } }
-        val params = mutableMapOf("title" to literal, "start" to "0", "limit" to limit.toString(), "sort" to "start", "dir" to "ASC")
+        val params = mutableMapOf("title" to literal, "start" to "0", "limit" to (if (terms.size > 1) limit * 10 else limit).toString(), "sort" to "start", "dir" to "ASC")
         if (fulltext) params["fulltext"] = "1"
         val entries = get("epg/events/grid", params).optJSONArray("entries") ?: JSONArray()
         // Title matches first (what you're most likely after), then episode names / descriptions; soonest first in each.
         return List(entries.length()) { parseProgram(entries.getJSONObject(it)) }
             .filter { it.channelUuid.isNotEmpty() && it.stop > it.start }
-            .sortedWith(compareBy<Program>({ !it.title.contains(q, ignoreCase = true) }, { it.start }))
+            .filter { terms.size == 1 || containsAllWords(if (fulltext) "${it.title} ${it.subtitle} ${it.description}" else it.title, terms) }
+            .sortedWith(compareBy<Program>({ !containsAllWords(it.title, terms) }, { it.start }))
+            .take(limit)
     }
 
     private fun parseProgram(o: JSONObject): Program {

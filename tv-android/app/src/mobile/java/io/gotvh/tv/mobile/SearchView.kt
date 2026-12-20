@@ -1,5 +1,12 @@
 package io.gotvh.tv.mobile
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.res.painterResource
+import io.gotvh.tv.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -67,6 +74,20 @@ fun SearchView(vm: AppViewModel, onClose: () -> Unit, onWatch: () -> Unit) {
         vm.loadRecordings()
     }
     BackHandler(onBack = onClose)
+    // Say it instead: the phone's own speech screen hands back the words.
+    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { vm.search(it) }
+    }
+    val speak = {
+        val ask = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say a programme, team or channel")
+        try {
+            speech.launch(ask)
+        } catch (e: ActivityNotFoundException) {
+            vm.notice = "This device has no voice input."
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(Tv.bg)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 12.dp, top = 8.dp)) {
@@ -77,7 +98,10 @@ fun SearchView(vm: AppViewModel, onClose: () -> Unit, onWatch: () -> Unit) {
                 singleLine = true,
                 placeholder = { Text("Search programmes and recordings") },
                 trailingIcon = {
-                    if (vm.searchQuery.isNotEmpty()) IconButton(onClick = { vm.search("") }) { Icon(Icons.Filled.Close, contentDescription = "Clear") }
+                    Row {
+                        if (vm.searchQuery.isNotEmpty()) IconButton(onClick = { vm.search("") }) { Icon(Icons.Filled.Close, contentDescription = "Clear") }
+                        IconButton(onClick = speak) { Icon(painterResource(R.drawable.ic_mic), contentDescription = "Voice search") }
+                    }
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Tv.accent, cursorColor = Tv.accent, focusedTextColor = Tv.text, unfocusedTextColor = Tv.text),
@@ -92,16 +116,38 @@ fun SearchView(vm: AppViewModel, onClose: () -> Unit, onWatch: () -> Unit) {
         )
         val recordings = vm.searchRecordings()
         val programmes = vm.searchResults
+        val channels = vm.searchChannels()
         Text(
             when {
                 vm.searching -> "Searching…"
                 vm.searchQuery.trim().length < 2 -> "Type at least two letters: a programme, a team, an actor…"
-                recordings.isEmpty() && programmes.isEmpty() -> "Nothing in the guide or your recordings matches."
+                recordings.isEmpty() && programmes.isEmpty() && channels.isEmpty() -> "Nothing in the guide or your recordings matches."
                 else -> "${programmes.size} in the guide" + if (recordings.isNotEmpty()) " · ${recordings.size} in your recordings" else ""
             },
             color = Tv.muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
         LazyColumn(Modifier.fillMaxSize()) {
+            if (channels.isNotEmpty()) {
+                item { Section("Channels") }
+                items(channels, key = { "c" + it.uuid }) { ch ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            val i = vm.channels.indexOfFirst { it.uuid == ch.uuid }
+                            if (i >= 0) vm.tune(i)
+                            onWatch()
+                        }.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text("▶", color = Tv.accent, fontSize = 14.sp, modifier = Modifier.width(18.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(ch.label, color = Tv.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            vm.nowAndNext(ch.uuid, now).first?.let {
+                                Text(it.title, color = Tv.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
             if (recordings.isNotEmpty()) {
                 item { Section("Your recordings") }
                 items(recordings, key = { "r" + it.uuid }) { r ->
