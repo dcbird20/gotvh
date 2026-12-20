@@ -185,19 +185,9 @@ fun PlaybackScreen(vm: AppViewModel) {
                     "⏮  Restart" to { exo.seekTo(0) },
                 ),
             )
-            now < flashUntil || vm.player.tuning -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                // After skipping: just where you are.
-                androidx.compose.foundation.layout.Column(
-                    Modifier.padding(start = 48.dp, end = 48.dp, bottom = 36.dp)
-                        .background(Tv.panel, RoundedCornerShape(12.dp)).padding(horizontal = 20.dp, vertical = 14.dp),
-                ) {
-                    Text(r.title, color = Tv.text, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    ProgressLine(fraction, clock(position), remaining)
-                }
-            }
-            paused -> Box(Modifier.fillMaxSize().padding(36.dp), contentAlignment = Alignment.TopStart) {
-                Text("❚❚  Paused", color = Tv.accent, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.background(Tv.panel, RoundedCornerShape(10.dp)).padding(horizontal = 16.dp, vertical = 8.dp))
+            // After skipping, and for as long as it's paused: just where you are.
+            paused || now < flashUntil || vm.player.tuning -> PositionCard(r.title) {
+                ProgressLine(fraction, (if (paused) "❚❚  Paused · " else "") + clock(position), remaining)
             }
         }
         if (info) {

@@ -264,9 +264,9 @@ fun WatchScreen(vm: AppViewModel) {
                     below = { MiniGuide(vm, interactive = true, onPick = { controls = false; card = it }) },
                 )
             }
+            // Paused: where you are stays up (and stays small, so you can see the picture while skipping).
+            player.paused -> PositionCard(vm.currentChannel?.label.orEmpty()) { TimeshiftProgress(vm, false) }
             now < bannerUntil -> Banner { ChannelHeader(vm); TimeshiftProgress(vm, false); MiniGuide(vm, interactive = false, onPick = {}) }
-            // Only "Paused" stays on screen; the behind-live time shows with the banner for a few seconds, then clears.
-            player.paused -> Badge("❚❚  Paused")
         }
 
         if (padOpen) {
@@ -327,14 +327,6 @@ private fun Banner(content: @Composable ColumnScope.() -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
             content = content,
         )
-    }
-}
-
-@Composable
-private fun Badge(text: String) {
-    Box(Modifier.fillMaxSize().padding(36.dp), contentAlignment = Alignment.TopStart) {
-        Text(text, color = Tv.accent, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.background(Tv.panel, RoundedCornerShape(10.dp)).padding(horizontal = 16.dp, vertical = 8.dp))
     }
 }
 

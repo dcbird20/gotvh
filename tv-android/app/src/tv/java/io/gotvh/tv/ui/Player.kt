@@ -38,6 +38,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -132,6 +133,20 @@ fun PlayerControls(
                 }
             }
             below?.invoke()
+        }
+    }
+}
+
+/** A small card along the bottom: what's playing and where you are in it, clear of most of the picture. */
+@Composable
+fun PositionCard(title: String, progress: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Column(
+            Modifier.padding(start = 48.dp, end = 48.dp, bottom = 36.dp)
+                .background(Tv.panel, RoundedCornerShape(12.dp)).padding(horizontal = 20.dp, vertical = 14.dp),
+        ) {
+            Text(title, color = Tv.text, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            progress()
         }
     }
 }
