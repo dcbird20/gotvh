@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.PlayerView
+import io.gotvh.tv.cast.TvAdvertiser
+import io.gotvh.tv.cast.TvLinkServer
 import io.gotvh.tv.player.TvPlayer
 import io.gotvh.tv.ui.GuideScreen
 import io.gotvh.tv.ui.MainMenu
@@ -34,11 +36,19 @@ import io.gotvh.tv.ui.SetupScreen
 import io.gotvh.tv.ui.SplitScreen
 import io.gotvh.tv.ui.Tv
 import io.gotvh.tv.ui.WatchScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {
 
     private val vm: AppViewModel by viewModels()
+
+    /** "Play on TV" from the phone app, while this app is on screen. */
+    private val phoneLink = TvLinkServer { request ->
+        runBlocking(Dispatchers.Main) { vm.playFromPhone(request) }
+    }
+    private val advertiser by lazy { TvAdvertiser(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,6 +63,8 @@ class MainActivity : ComponentActivity() {
     // Stop the stream when the app goes to the background (frees the tuner), resume on return.
     override fun onStop() {
         super.onStop()
+        advertiser.stop()
+        phoneLink.stop()
         if (vm.recordingLoaded) vm.saveRecordingPosition(force = true)
         vm.player.stop()
         if (vm.splitOn) vm.splitExtras().forEach { it.stop() }
@@ -60,6 +72,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Not fatal if the network refuses: the TV just won't show up on the phone.
+        runCatching { advertiser.start(phoneLink.start()) }
         vm.resumeIfStopped()
         // Left home, or came back: switch between the home and away addresses.
         vm.checkRoute()

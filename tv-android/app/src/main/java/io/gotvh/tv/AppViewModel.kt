@@ -18,6 +18,7 @@ import io.gotvh.tv.data.TvhException
 import io.gotvh.tv.player.TvPlayer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -37,6 +38,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** This device's away-from-home pairing (null: home network only). Declared before init: connect() reads it. */
     var away by mutableStateOf(io.gotvh.tv.data.AwayAccess.fromJson(settings.away))
         private set
+
+    /** Phones: the TV that's playing for us (null: play here). Picking something then plays there. Declared before init. */
+    var onTv by mutableStateOf<io.gotvh.tv.cast.Tv?>(null)
+        private set
+    private val tvSends = kotlinx.coroutines.sync.Mutex()
 
     /** Closed captions on/off (remembered). */
     fun toggleCaptions() {
@@ -152,7 +158,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val last = channels.indexOfFirst { it.uuid == settings.lastChannel }
                 currentIndex = if (last >= 0) last else 0
                 currentChannel?.let { rememberWatched(it.uuid) }
-                if (screen == Screen.Watch) currentChannel?.let { player.play(c, it, profiles) }
+                if (screen == Screen.Watch && onTv == null) currentChannel?.let { player.play(c, it, profiles) }
                 val now = nowSec()
                 loadGuide(now - 3600, now + 12 * 3600)
             } catch (e: TvhException) {
@@ -297,6 +303,74 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------------ watching
 
+    // ------------------------------------------------------------------ play on a TV
+
+    /** Move what's on to [tv]: the recording being watched, else the current channel. */
+    fun playOnTv(tv: io.gotvh.tv.cast.Tv) {
+        val r = playing?.takeIf { screen == Screen.Playback }
+        val request = if (r != null) {
+            saveRecordingPosition(force = true)
+            io.gotvh.tv.cast.PlayRequest(io.gotvh.tv.cast.PlayRequest.Kind.Recording, r.uuid, player.exo.currentPosition.coerceAtLeast(0))
+        } else {
+            val ch = currentChannel ?: return
+            io.gotvh.tv.cast.PlayRequest(io.gotvh.tv.cast.PlayRequest.Kind.Live, ch.uuid)
+        }
+        send(tv, request) {
+            onTv = tv
+            if (r != null) leavePlayback() else player.stop()
+        }
+    }
+
+    /** Stop sending to the TV (it carries on playing) and watch on this phone again. */
+    fun watchHere() {
+        onTv = null
+        if (screen == Screen.Watch) currentChannel?.let { ch -> client?.let { player.play(it, ch, profiles) } }
+    }
+
+    private fun send(tv: io.gotvh.tv.cast.Tv, request: io.gotvh.tv.cast.PlayRequest, done: () -> Unit = {}) {
+        viewModelScope.launch {
+            val error = tvSends.withLock {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { io.gotvh.tv.cast.sendToTv(tv.host, tv.port, request) }
+            }
+            if (error == null) done()
+            notice = error ?: "Playing on ${tv.name}"
+        }
+    }
+
+    /**
+     * TVs: a phone asked for something. Plays it and returns null, or returns why not.
+     */
+    suspend fun playFromPhone(request: io.gotvh.tv.cast.PlayRequest): String? {
+        val c = client
+        if (c == null || screen == Screen.Setup) return "Finish setting up GoTVH on the TV first."
+        when (request.kind) {
+            io.gotvh.tv.cast.PlayRequest.Kind.Live -> {
+                val i = channels.indexOfFirst { it.uuid == request.id }
+                if (i < 0) return "The TV doesn't have that channel."
+                if (splitOn) closeSplit(0) // the phone's pick gets the whole screen
+                menuOpen = false
+                screen = Screen.Watch
+                tune(i)
+            }
+            io.gotvh.tv.cast.PlayRequest.Kind.Recording -> {
+                val r = try {
+                    (c.recordings(upcoming = false) + c.recordings(upcoming = true).filter { it.isRecordingNow })
+                        .firstOrNull { it.uuid == request.id }
+                } catch (e: TvhException) {
+                    return "The TV couldn't load that recording: ${e.message}"
+                } catch (e: IOException) {
+                    return "The TV can't reach Tvheadend."
+                } ?: return "The TV can't find that recording."
+                if (splitOn) closeSplit(0)
+                menuOpen = false
+                playRecording(r, fromStart = false, startMs = request.positionMs.takeIf { it > 0 })
+            }
+        }
+        return null
+    }
+
+    // ------------------------------------------------------------------ channels
+
     fun tune(index: Int) {
         val c = client ?: return
         if (channels.isEmpty()) return
@@ -306,6 +380,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val ch = channels[i]
         settings.lastChannel = ch.uuid
         rememberWatched(ch.uuid)
+        onTv?.let { send(it, io.gotvh.tv.cast.PlayRequest(io.gotvh.tv.cast.PlayRequest.Kind.Live, ch.uuid)); return }
         endRecordingPlayback()
         player.play(c, ch, profiles)
     }
@@ -350,6 +425,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resumeIfStopped() {
         val c = client ?: return
+        if (onTv != null) return
         if (splitOn) resumeSplit(c)
         if (screen == Screen.Playback || recordingLoaded) {
             val r = playing ?: return
@@ -580,14 +656,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Play a recording from where you left off (or from the start). */
-    fun playRecording(r: Recording, fromStart: Boolean) {
+    fun playRecording(r: Recording, fromStart: Boolean, startMs: Long? = null) {
         val c = client ?: return
+        onTv?.let {
+            val at = if (fromStart) 0 else resumeMs(r)
+            send(it, io.gotvh.tv.cast.PlayRequest(io.gotvh.tv.cast.PlayRequest.Kind.Recording, r.uuid, at))
+            return
+        }
         if (playing != null && playing?.uuid != r.uuid) saveRecordingPosition(force = true)
         playing = r
         countedPlay = null
         lastPushedSec = -1
         screen = Screen.Playback
-        player.playRecording(c, r.uuid, if (fromStart) 0 else resumeMs(r), recordingUntil(r))
+        player.playRecording(c, r.uuid, startMs ?: if (fromStart) 0 else resumeMs(r), recordingUntil(r))
     }
 
     /** For a recording still being made: when it's due to end (Unix seconds); else 0. */

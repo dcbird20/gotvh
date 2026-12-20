@@ -149,6 +149,14 @@ Open `tv-android/` in Android Studio, or `./gradlew assembleDebug`. The debug ke
 (`app/debug.keystore`) is checked in on purpose so GitHub builds can update each other; it's not a
 secret and isn't for store releases.
 
+## Play on TV
+
+On the phone, **Play on TV** (top bar, the full-screen controls and the recording player) lists the TVs
+on your Wi-Fi that have GoTVH open. Pick one and what you're watching moves there; a recording carries on
+from the same spot. Until you tap **Watch on this phone** (Live TV tab) or close the app, choosing a
+channel or recording plays it on the TV. Only the channel or recording id is sent, and the TV plays it
+with its own sign-in. Anyone on the home network can send one.
+
 ## Away from home
 
 Settings → **Away from home**: pair the device once, at home, with a code from the admin app
