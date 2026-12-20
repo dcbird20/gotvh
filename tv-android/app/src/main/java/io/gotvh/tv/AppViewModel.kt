@@ -822,25 +822,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Big Ten…"), so a result like "College Football" shows why it matched. Null when the title matches.
      */
     fun matchSnippet(title: String, subtitle: String, description: String): String? {
-        val q = searchQuery.trim()
-        if (q.length < 2 || title.contains(q, ignoreCase = true)) return null
-        if (subtitle.contains(q, ignoreCase = true)) return subtitle
-        val i = description.indexOf(q, ignoreCase = true)
+        if (searchQuery.trim().length < 2) return null
+        // The first word the title doesn't account for shows why this one matched.
+        val word = io.gotvh.tv.data.recordingFilterTerms(searchQuery).firstOrNull { !title.contains(it, ignoreCase = true) } ?: return null
+        if (subtitle.contains(word, ignoreCase = true)) return subtitle
+        val i = description.indexOf(word, ignoreCase = true)
         if (i < 0) return null
         val from = (i - 40).coerceAtLeast(0)
-        val to = (i + q.length + 60).coerceAtMost(description.length)
+        val to = (i + word.length + 60).coerceAtMost(description.length)
         return (if (from > 0) "…" else "") + description.substring(from, to).replace('\n', ' ').trim() + (if (to < description.length) "…" else "")
     }
 
-    /** Recordings (finished or in progress) whose title or subtitle matches the search. */
+    /** Recordings (finished or in progress) whose title, episode or description has every searched word. */
     fun searchRecordings(): List<Recording> {
-        val q = searchQuery.trim()
-        if (q.length < 2) return emptyList()
+        if (searchQuery.trim().length < 2) return emptyList()
+        val terms = io.gotvh.tv.data.recordingFilterTerms(searchQuery)
         return recorded.filter {
-            it.title.contains(q, ignoreCase = true) || it.subtitle.contains(q, ignoreCase = true) ||
-                (searchDescriptions && it.description.contains(q, ignoreCase = true))
+            io.gotvh.tv.data.containsAllWords("${it.title} ${it.subtitle} ${if (searchDescriptions) it.description else ""}", terms)
         }
     }
+
+    /** Channels the search names (by number or name). */
+    fun searchChannels(): List<Channel> = io.gotvh.tv.data.matchingChannels(channels, searchQuery)
 
     // ------------------------------------------------------------------ guide
 

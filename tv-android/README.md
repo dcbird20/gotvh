@@ -39,6 +39,9 @@ you type — titles, episode names and descriptions (a game titled "College Foot
 search titles only. On the TV, OK on the box opens the keyboard (its microphone works too); Down reaches
 the switch, then the results. OK on a result opens its card.
 
+Words can come in any order ("penn state football"). The phone app also lists matching channels (by
+name or number) and has a 🎤 button for saying what you want.
+
 ## Pausing live TV
 
 Live TV comes over HTSP, Tvheadend's own protocol (the one Kodi uses), on the port after the web

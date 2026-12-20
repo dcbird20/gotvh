@@ -32,5 +32,26 @@ fun programMatches(p: Program, terms: List<String>): Boolean {
     return terms.all { text.contains(it) }
 }
 
+// Search: the words can come in any order ("penn state football" finds "Football: Penn State at …").
+
+/** True when every word is somewhere in [text]. */
+fun containsAllWords(text: String, terms: List<String>): Boolean = terms.all { text.contains(it, ignoreCase = true) }
+
+/**
+ * Channels a search names: a number ("103", "10.") matches the start of the channel number, the
+ * exact channel first; anything else needs every word in the number or name.
+ */
+fun matchingChannels(channels: List<Channel>, query: String, limit: Int = 8): List<Channel> {
+    val q = query.trim()
+    if (q.length < 2) return emptyList()
+    val found = if (q.matches(Regex("\\d+(\\.\\d*)?"))) {
+        channels.filter { it.number.startsWith(q) }.sortedBy { it.number != q }
+    } else {
+        val terms = recordingFilterTerms(q)
+        channels.filter { containsAllWords("${it.number} ${it.name}", terms) }
+    }
+    return found.take(limit)
+}
+
 /** "3" or, while filtering, "3 of 40". */
 fun filterCount(shown: Int, total: Int): String = if (shown == total) "$shown" else "$shown of $total"
