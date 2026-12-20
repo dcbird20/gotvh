@@ -212,14 +212,15 @@ fun SplitScreen(vm: AppViewModel) {
             .focusRequester(root)
             .focusable(),
     ) {
-        val showLabels = sideBySide || grid || now - lastKey < LABEL_MS || menuOpen || listOpen
+        // Channel names sit over the pictures only for a few seconds after a key press (they cover the picture, most of all the small one).
+        val showLabels = now - lastKey < LABEL_MS || menuOpen || listOpen || moving
         if (grid) {
             Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (row in 0..1) {
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         for (col in 0..1) {
                             val i = row * 2 + col
-                            key(i, false) { Pane(vm, i, Modifier.weight(1f).fillMaxHeight(), small = true, label = true, overlay = false) }
+                            key(i, false) { Pane(vm, i, Modifier.weight(1f).fillMaxHeight(), small = true, label = showLabels, overlay = false) }
                         }
                     }
                 }
@@ -229,7 +230,7 @@ fun SplitScreen(vm: AppViewModel) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     for (i in listOf(first, second)) {
                         key(i, false) {
-                            Pane(vm, i, Modifier.weight(1f).aspectRatio(16f / 9f), small = false, label = true, overlay = false)
+                            Pane(vm, i, Modifier.weight(1f).aspectRatio(16f / 9f), small = false, label = showLabels, overlay = false)
                         }
                     }
                 }
@@ -253,7 +254,7 @@ fun SplitScreen(vm: AppViewModel) {
                     Pane(
                         vm, second,
                         Modifier.align(corner).padding(32.dp).width(maxWidth * 0.32f).aspectRatio(16f / 9f),
-                        small = true, label = true, overlay = true,
+                        small = true, label = showLabels, overlay = true,
                     )
                 }
             }
