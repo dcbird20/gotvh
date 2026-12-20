@@ -14,7 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.gotvh.tv.AppViewModel
@@ -34,10 +33,9 @@ fun TvButton(vm: AppViewModel) {
 
 @Composable
 private fun TvPicker(vm: AppViewModel, onDone: () -> Unit) {
-    val context = LocalContext.current
     var tvs by remember { mutableStateOf(emptyList<Tv>()) }
     DisposableEffect(Unit) {
-        val browser = TvBrowser(context) { tvs = it }
+        val browser = TvBrowser { tvs = it }
         browser.start()
         onDispose { browser.stop() }
     }

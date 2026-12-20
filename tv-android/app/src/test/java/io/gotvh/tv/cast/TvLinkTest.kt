@@ -48,4 +48,19 @@ class TvLinkTest {
             server.stop()
         }
     }
+
+    @Test fun thePhoneFindsTheTv() {
+        val port = java.net.DatagramSocket(0).use { it.localPort }
+        val beacon = TvBeacon("Family Room", 4321, port)
+        val found = java.util.concurrent.LinkedBlockingQueue<List<Tv>>()
+        val search = TvSearch({ found.put(it) }, port) { listOf(loopback) }
+        beacon.start()
+        search.start()
+        try {
+            assertEquals(listOf(Tv("Family Room", loopback, 4321)), found.poll(5, java.util.concurrent.TimeUnit.SECONDS))
+        } finally {
+            search.stop()
+            beacon.stop()
+        }
+    }
 }
