@@ -1,10 +1,10 @@
 package io.gotvh.tv.mobile
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,9 +45,11 @@ private fun TvPicker(vm: AppViewModel, onDone: () -> Unit) {
         text = {
             Column {
                 if (tvs.isEmpty()) Text("Looking for TVs… Open GoTVH on the TV, on the same Wi-Fi as this phone.")
+                if (tvs.isNotEmpty()) Text("Tap a TV to play there:")
                 tvs.forEach { tv ->
-                    Text(tv.name, fontSize = 17.sp, modifier = Modifier.fillMaxWidth()
-                        .clickable { vm.playOnTv(tv); onDone() }.padding(vertical = 12.dp))
+                    Button(onClick = { vm.playOnTv(tv); onDone() }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                        Text("▶  ${tv.name}", fontSize = 17.sp)
+                    }
                 }
             }
         },
