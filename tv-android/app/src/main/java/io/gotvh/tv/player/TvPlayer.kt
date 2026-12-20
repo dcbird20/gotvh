@@ -162,8 +162,11 @@ class TvPlayer(context: Context) {
                     else -> return
                 }
                 if (nextProfile()) {
-                    status = "This device can't play this channel's $part, so Tvheadend is converting it (${profiles[profileIndex]})."
+                    val notice = "This device can't play this channel's $part, so Tvheadend is converting it (${profiles[profileIndex]})."
+                    status = notice
                     startHttpLive()
+                    // Long enough to read, then off the picture (unless something newer is showing).
+                    later(8_000) { if (status == notice) status = null }
                 }
             }
         })
